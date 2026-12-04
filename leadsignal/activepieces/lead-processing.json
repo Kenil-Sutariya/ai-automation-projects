@@ -1,0 +1,62 @@
+{
+  "name": "LeadSignal lead processing",
+  "type": "SHARED",
+  "summary": "Dispatch a queued LeadSignal workflow",
+  "description": "Pass the lead ID, attempt and callback token back to LeadSignal.",
+  "tags": [],
+  "blogUrl": null,
+  "metadata": null,
+  "author": "LeadSignal",
+  "categories": [],
+  "pieces": ["@activepieces/piece-webhook", "@activepieces/piece-http"],
+  "platformId": null,
+  "status": "PUBLISHED",
+  "flows": [{
+    "displayName": "LeadSignal lead processing",
+    "valid": true,
+    "schemaVersion": "28",
+    "notes": [],
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Lead queued",
+      "type": "PIECE_TRIGGER",
+      "lastUpdatedDate": "2026-12-04T00:00:00.000Z",
+      "settings": {
+        "pieceName": "@activepieces/piece-webhook",
+        "pieceVersion": "0.1.45",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none" },
+        "propertySettings": {}
+      },
+      "nextAction": {
+        "name": "process_lead",
+        "valid": true,
+        "displayName": "Start LeadSignal processing",
+        "type": "PIECE",
+        "lastUpdatedDate": "2026-12-04T00:00:00.000Z",
+        "settings": {
+          "pieceName": "@activepieces/piece-http",
+          "pieceVersion": "0.13.4",
+          "actionName": "send_request",
+          "input": {
+            "method": "POST",
+            "url": "http://backend:8000/api/workflows/callback",
+            "headers": { "Content-Type": "application/json" },
+            "authType": "NONE",
+            "body_type": "json",
+            "body": { "data": "{{trigger.output.body}}" },
+            "timeout": 10,
+            "followRedirects": false,
+            "failureMode": "continue_none"
+          },
+          "propertySettings": {},
+          "errorHandlingOptions": {
+            "continueOnFailure": { "value": false },
+            "retryOnFailure": { "value": false }
+          }
+        }
+      }
+    }
+  }]
+}
