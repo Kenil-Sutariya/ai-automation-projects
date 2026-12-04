@@ -1,0 +1,123 @@
+{
+  "name": "InboxPilot - Email Processing",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-720, -120]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{"field": "minutes", "minutesInterval": "={{ Number($env.INBOXPILOT_POLL_MINUTES || 2) }}"}]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule Trigger (inactive by default)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-720, 80]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.MAILPIT_INBOX_API_URL + '/api/v1/messages' }}",
+        "options": {"timeout": 10000}
+      },
+      "id": "list-messages",
+      "name": "List Mailpit Messages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-480, -20],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "messages",
+        "options": {}
+      },
+      "id": "split-messages",
+      "name": "Split Messages",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [-240, -20]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.MAILPIT_INBOX_API_URL + '/api/v1/message/' + ($json.ID || $json.id) }}",
+        "options": {"timeout": 10000}
+      },
+      "id": "get-message",
+      "name": "Get Message Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [0, -20],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.INBOXPILOT_API_URL + '/emails/ingest' }}",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ source_message_id: $json.ID || $json.id || $json.MessageID, sender: ($json.From && ($json.From.Address || $json.From.address)) || 'unknown@example.com', subject: $json.Subject || '', body: $json.Text || $json.HTML || '', received_at: $json.Created || new Date().toISOString() }) }}",
+        "options": {"timeout": 60000}
+      },
+      "id": "ingest-api",
+      "name": "Submit to InboxPilot API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, -20],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {"id": "result-status", "name": "workflow_status", "value": "processed", "type": "string"},
+            {"id": "result-time", "name": "processed_at", "value": "={{ $now.toISO() }}", "type": "string"}
+          ]
+        },
+        "options": {}
+      },
+      "id": "record-result",
+      "name": "Record Processing Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [480, -20]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {"id": "error-status", "name": "workflow_status", "value": "error", "type": "string"},
+            {"id": "error-time", "name": "recorded_at", "value": "={{ $now.toISO() }}", "type": "string"}
+          ]
+        },
+        "options": {}
+      },
+      "id": "record-error",
+      "name": "Record Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [240, 200]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {"main": [[{"node": "List Mailpit Messages", "type": "main", "index": 0}]]},
+    "Schedule Trigger (inactive by default)": {"main": [[{"node": "List Mailpit Messages", "type": "main", "index": 0}]]},
+    "List Mailpit Messages": {"main": [[{"node": "Split Messages", "type": "main", "index": 0}], [{"node": "Record Error", "type": "main", "index": 0}]]},
+    "Split Messages": {"main": [[{"node": "Get Message Details", "type": "main", "index": 0}]]},
+    "Get Message Details": {"main": [[{"node": "Submit to InboxPilot API", "type": "main", "index": 0}], [{"node": "Record Error", "type": "main", "index": 0}]]},
+    "Submit to InboxPilot API": {"main": [[{"node": "Record Processing Result", "type": "main", "index": 0}], [{"node": "Record Error", "type": "main", "index": 0}]]}
+  },
+  "pinData": {},
+  "settings": {"executionOrder": "v1", "timezone": "Europe/Berlin"},
+  "active": false,
+  "versionId": "3cc25e4b-c723-4db4-bbee-36b3301ca2c8",
+  "meta": {"templateCredsSetupCompleted": true},
+  "tags": []
+}

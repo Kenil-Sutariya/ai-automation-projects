@@ -1,0 +1,22 @@
+{
+  "provider": "deterministic-mock-v1",
+  "dataset_size": 40,
+  "category_accuracy": 1.0,
+  "macro_f1": 1.0,
+  "per_category_f1": {
+    "customer_support": 1.0,
+    "sales_inquiry": 1.0,
+    "invoice_payment": 1.0,
+    "complaint": 1.0,
+    "appointment": 1.0,
+    "technical_issue": 1.0,
+    "spam": 1.0,
+    "general_inquiry": 1.0
+  },
+  "json_validation_success_rate": 1.0,
+  "average_latency_ms": 0.03131252499999834,
+  "p95_latency_ms": 0.037042000000014896,
+  "failures": [],
+  "duplicate_records": 0,
+  "unauthorized_sends": 0
+}

@@ -1,0 +1,81 @@
+name: inboxpilot
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.4.3
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_HOST: 127.0.0.1
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-inboxpilot-local-demo-change-me}
+      GENERIC_TIMEZONE: ${TZ:-Europe/Berlin}
+      TZ: ${TZ:-Europe/Berlin}
+      INBOXPILOT_API_URL: http://host.docker.internal:8000
+      MAILPIT_INBOX_API_URL: http://mailpit-inbox:8025
+      INBOXPILOT_POLL_MINUTES: ${INBOXPILOT_POLL_MINUTES:-2}
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      mailpit-inbox:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  mailpit-inbox:
+    image: axllent/mailpit:v1.27.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 1000
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - mailpit_inbox_data:/data
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  mailpit-outbox:
+    image: axllent/mailpit:v1.27.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8026:8025"
+      - "127.0.0.1:1026:1025"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 1000
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - mailpit_outbox_data:/data
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+volumes:
+  n8n_data:
+  mailpit_inbox_data:
+  mailpit_outbox_data:
